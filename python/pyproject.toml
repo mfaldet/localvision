@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [
-    { name = "Mac Faldet", email = "mac@faldetadvisory.com" },
+    { name = "Mac Faldet", email = "mac.faldet@gmail.com" },
 ]
 keywords = ["geo", "choropleth", "census", "acs", "jupyter", "widget", "dataviz"]
 classifiers = [
