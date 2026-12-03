@@ -23,4 +23,4 @@ export type { BindOptions } from './binding'
 export { parseCsv, loadCsv } from './csv'
 export type { ParseCsvOptions } from './csv'
 
-export type { DataTable, DataRow, DataBinding } from './types'
+export type { DataTable, DataRow, DataBinding, OpenEnded } from './types'

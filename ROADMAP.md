@@ -14,7 +14,7 @@ A prioritized plan for getting LocalVision from "promising skeleton" to "full-si
 
 **Planned, not built:** brushing a range on a chart, SVG and PDF export, swipe comparison, grid-of-years view, a public layer call and layer reordering, brand themes, a Public Health template, a generated API reference and gallery, browser end-to-end tests, release automation, publishing to npm and PyPI.
 
-85 unit tests across 11 files. CI on Node 18/20. Not published to npm or PyPI.
+96 unit tests across 12 files. CI on Node 18/20. Not published to npm or PyPI.
 
 Each bundle heading below carries its own status: **built**, **partly built** (with what is missing), or **not built**.
 

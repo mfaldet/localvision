@@ -111,6 +111,8 @@ export interface CommunityRecord {
   kpis: Record<string, number>
   /** Margins of error for `kpis`, keyed the same way, in the same units */
   margins?: Record<string, number>
+  /** KPIs whose value is a published limit, not an exact figure (e.g. "$2,000,000+") */
+  openEnded?: Record<string, import('./data/types').OpenEnded>
   /** Metadata fields shown in tooltip / detail panel */
   meta?: Record<string, string | number>
 }

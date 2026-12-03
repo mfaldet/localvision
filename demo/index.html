@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>LocalVision — explore public community data on a map</title>
-  <meta name="description" content="Explore population, households, income and rent for any US city on a map. Free, built on public U.S. Census Bureau data. Nothing to install." />
+  <meta name="description" content="Explore population, households, income, rent and home values for any US city on a map. Free, built on public U.S. Census Bureau data. Nothing to install." />
   <meta name="color-scheme" content="light dark" />
   <script>
     // Set the theme before first paint so the page does not flash.
@@ -42,7 +42,7 @@
     <h2 id="sources-title">Sources and limits</h2>
 
     <h3>Where the figures come from</h3>
-    <p>Source: U.S. Census Bureau, American Community Survey 5-year estimates, 2015–2019 and 2020–2024, tables B01003 (population), B11001 (households), B19013 (median household income) and B25064 (median gross rent).</p>
+    <p>Source: U.S. Census Bureau, American Community Survey 5-year estimates, 2015–2019 and 2020–2024, tables B01003 (population), B11001 (households), B19013 (median household income), B25064 (median gross rent) and B25077 (median home value: the median value of owner-occupied housing units).</p>
     <p>This site is not endorsed or certified by the Census Bureau. Anything you conclude from these figures is your own conclusion, not the Bureau's.</p>
 
     <h3>Where the map comes from</h3>
@@ -55,11 +55,12 @@
       <li>"Change" compares the two periods. Where the change is smaller than its margin of error the map shows the place in grey as "no measurable change". With many places on one map, a few will pass that test by chance.</li>
       <li>County population totals are set to match official estimates and carry no margin, so any difference shows as a change. The two periods used different base counts (the 2010 and 2020 censuses), so read small county population changes with care.</li>
       <li>Each period covers five years of surveys. The two periods do not overlap, which is why they can be compared.</li>
-      <li>Income and rent for 2015–2019 are shown in 2024 dollars. They were multiplied by 1.2307, the factor the Census Bureau gives for this pair of periods.</li>
+      <li>Income, rent and home value for 2015–2019 are shown in 2024 dollars. They were multiplied by 1.2307, the factor the Census Bureau gives for this pair of periods.</li>
       <li>The map's colors can be fitted to what is on screen ("This view") or follow a national scale ("All US"). Use "All US" when comparing one place with another: only then does a color mean the same number in both. The national scale has a color step at every 5th percentile of all US counties, cities or tracts.</li>
       <li>Census tracts were redrawn in 2020, so tracts show 2020–2024 only and have no change view.</li>
-      <li>Where the Bureau published no estimate, or only "$250,000 or more" or "$3,500 or more", the area is left blank.</li>
-      <li>The figures are saved with this page and refreshed once a year. Only the four measures above are available here.</li>
+      <li>Where the Bureau published no estimate, the area is left blank. That includes median home value where too few homes are owner-occupied. Income published only as "$250,000 or more" and rent published only as "$3,500 or more" are left blank too.</li>
+      <li>Median home value is what owners say their home would sell for, for owner-occupied homes only. The Bureau does not publish a median above $2,000,000 or below $10,000: it publishes "2,000,000+" or "10,000-". Those are shown here as "$2,000,000+" and "$10,000 or less". For 2015–2019 the upper limit reads "$2,461,416+", which is $2,000,000 in 2024 dollars. A limit is not an exact figure, so no change is worked out for a place where either period is a limit.</li>
+      <li>The figures are saved with this page and refreshed once a year. Only the five measures above are available here: population, households, median household income, median gross rent and median home value.</li>
       <li>The Census Bureau advises caution when comparing any period that includes 2020 with other periods.</li>
     </ul>
 

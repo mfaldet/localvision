@@ -21,11 +21,23 @@ export interface DataRow {
    */
   margins?: Record<string, number | null>
   /**
+   * Values the source published only as a limit, keyed like `values`. The
+   * U.S. Census Bureau caps some medians: a median home value above
+   * $2,000,000 is published as "2,000,000+". Put the limit itself in
+   * `values` and mark it here. Views show it as "$2,000,000+" or
+   * "$10,000 or less", with no margin of error. It is not an exact figure:
+   * do not work out a change from it (see `percentChangeBetween`).
+   */
+  openEnded?: Record<string, OpenEnded>
+  /**
    * Optional time-point this row represents. When DataTable.timeAxis is set,
    * the table is expected to contain one row per (geoid, time) pair.
    */
   time?: string | number
 }
+
+/** Which side of a published limit the true figure lies on. */
+export type OpenEnded = 'or_more' | 'or_less'
 
 export interface DataTable {
   /** Definitions of every variable present in the rows. */

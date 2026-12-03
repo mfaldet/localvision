@@ -6,7 +6,7 @@ import type {
   KpiDefinition,
   LocalVisionEventMap,
 } from '../types'
-import type { DataBinding } from '../data/types'
+import type { DataBinding, OpenEnded } from '../data/types'
 import { SelectionStore } from '../state/selection'
 import { resolveTheme, applyThemeToDom, type ResolvedTheme } from '../theme/tokens'
 import { rafThrottle, debounce } from '../util/throttle'
@@ -1408,14 +1408,30 @@ export class OuterCityView {
       if (typeof v !== 'number') continue
       const m = row?.margins?.[def.id]
       const margin = typeof m === 'number' ? ` ${def.format === 'currency' ? `±$${m.toLocaleString()}` : `±${m.toLocaleString()}`}` : ''
-      parts.push(`${t}: ${formatKpiValue(v, def)}${margin}`)
+      parts.push(`${t}: ${formatKpiValue(v, def, row?.openEnded?.[def.id])}${margin}`)
     }
     return parts.join(' · ')
   }
 
   /** Format a value for the current mode: a signed percentage in change mode. */
-  private fmt(value: number, def: KpiDefinition): string {
-    return this.isChangeTime() ? formatChange(value) : formatKpiValue(value, def)
+  private fmt(value: number, def: KpiDefinition, open?: OpenEnded | null): string {
+    return this.isChangeTime() ? formatChange(value) : formatKpiValue(value, def, open)
+  }
+
+  /** Is this area's value for a KPI a published limit ("2,000,000+"), not an exact figure? */
+  private openOf(id: string, kpi: string): OpenEnded | undefined {
+    return this.communities.find((c) => c.id === id)?.openEnded?.[kpi]
+  }
+
+  /**
+   * Why a selected area has no change to show. When one of the two periods
+   * was published only as a limit, say so and show both periods.
+   */
+  private noChangeHtml(id: string, def: KpiDefinition): string {
+    const axis = this.activeBinding?.table.timeAxis
+    const limited = !!axis?.change && this.activeBinding!.table.rows.some((r) => r.geoid === id && r.time !== axis.change!.time && r.openEnded?.[def.id])
+    const periods = limited ? this.periodsText(id, def) : ''
+    return `<span class="lv-figure-none">${limited ? 'Change cannot be worked out: the Census Bureau published a limit here, not an exact figure' : 'Change cannot be worked out'}</span>${periods ? `<span class="lv-figure-periods">${escapeHtml(periods)}</span>` : ''}`
   }
 
   private fmtMargin(margin: number, def: KpiDefinition): string {
@@ -1532,7 +1548,7 @@ export class OuterCityView {
       body = `
         <div class="lv-legend-title">${def.label}</div>
         <div class="lv-legend-bar" style="${grad(palette)}"></div>
-        <div class="lv-legend-ticks">${marks.map((v) => `<span>${formatKpiValue(Math.round(v), def)}</span>`).join('')}</div>
+        <div class="lv-legend-ticks">${marks.map((v, i) => `<span>${formatKpiValue(Math.round(v), def, !breaks && i === 2 && this.communities.some((c) => c.kpis[this.activeKpi] === v && c.openEnded?.[this.activeKpi] === 'or_more') ? 'or_more' : null)}</span>`).join('')}</div>
       `
     }
 
@@ -1709,8 +1725,8 @@ export class OuterCityView {
 
     // One entry per area that has a value
     const items = this.communities
-      .map((c) => ({ id: c.id, label: c.label, v: c.kpis[def.id], m: c.margins?.[def.id] }))
-      .filter((d): d is { id: string; label: string; v: number; m: number | undefined } =>
+      .map((c) => ({ id: c.id, label: c.label, v: c.kpis[def.id], m: c.margins?.[def.id], open: c.openEnded?.[def.id] }))
+      .filter((d): d is { id: string; label: string; v: number; m: number | undefined; open: OpenEnded | undefined } =>
         typeof d.v === 'number' && isFinite(d.v),
       )
     const values = items.map((d) => d.v)
@@ -1737,11 +1753,13 @@ export class OuterCityView {
 
     const stats = document.createElement('div')
     stats.className = 'lv-distribution-stats'
+    // The lowest or highest figure may itself be a published limit ("$2,000,000+")
+    const openAt = (v: number, side: OpenEnded) => (items.some((d) => d.v === v && d.open === side) ? side : null)
     stats.innerHTML = values.length
       ? `
-      <span>min <b>${this.fmt(distStats.min, def)}</b></span>
+      <span>min <b>${this.fmt(distStats.min, def, openAt(distStats.min, 'or_less'))}</b></span>
       <span>med <b>${this.fmt(distStats.median, def)}</b></span>
-      <span>max <b>${this.fmt(distStats.max, def)}</b></span>
+      <span>max <b>${this.fmt(distStats.max, def, openAt(distStats.max, 'or_more'))}</b></span>
     `
       : ''
     header.appendChild(stats)
@@ -1761,9 +1779,9 @@ export class OuterCityView {
         // with: say so, and show the two periods it came from instead.
         figure.innerHTML = within
           ? `<span class="lv-figure-verdict">No measurable change</span><span class="lv-figure-periods">${escapeHtml(this.periodsText(selectedItem.id, def))}</span>`
-          : `<span class="lv-figure-value">${this.fmt(selectedItem.v, def)}</span>${margin}`
+          : `<span class="lv-figure-value">${this.fmt(selectedItem.v, def, selectedItem.open)}</span>${margin}${selectedItem.open ? `<span class="lv-figure-periods">The Census Bureau publishes only this limit, not the exact figure.</span>` : ''}`
       } else {
-        figure.innerHTML = `<span class="lv-figure-none">${change ? 'Change cannot be worked out' : 'No estimate published'}</span>`
+        figure.innerHTML = change ? this.noChangeHtml(selected.id, def) : '<span class="lv-figure-none">No estimate published</span>'
       }
       card.appendChild(figure)
     }
@@ -1857,7 +1875,7 @@ export class OuterCityView {
         const within = change && Math.abs(d.v) <= (d.m ?? 0)
         readout.innerHTML = within
           ? `<b>${escapeHtml(d.label)}</b> · no measurable change <span class="lv-readout-periods">(${escapeHtml(this.periodsText(d.id, def))})</span>`
-          : `<b>${escapeHtml(d.label)}</b> · ${this.fmt(d.v, def)}${typeof d.m === 'number' ? ` ${this.fmtMargin(d.m, def)}` : ''}`
+          : `<b>${escapeHtml(d.label)}</b> · ${this.fmt(d.v, def, d.open)}${typeof d.m === 'number' ? ` ${this.fmtMargin(d.m, def)}` : ''}`
       })
       chartEl.addEventListener('mouseleave', () => { readout.textContent = idle })
       chartEl.addEventListener('click', (e) => {
@@ -1894,7 +1912,7 @@ export class OuterCityView {
       ? '—'
       : within
         ? '<b>No measurable change</b>'
-        : `${this.fmt(Number(val), kpiDef!)}${hasMargin ? ` <small>${this.fmtMargin(margin, kpiDef!)}</small>` : ''}`
+        : `${this.fmt(Number(val), kpiDef!, this.openOf(id, this.activeKpi))}${hasMargin ? ` <small>${this.fmtMargin(margin, kpiDef!)}</small>` : ''}`
     el.innerHTML = `
       <div class="lv-tooltip-label">${escapeHtml(label)}</div>
       ${kpiDef ? `<div class="lv-tooltip-row"><span>${kpiDef.label}${this.isChangeTime() ? ': change' : ''}</span><span>${valueHtml}</span></div>` : ''}
@@ -2004,7 +2022,16 @@ function marginProps(margins?: Record<string, number>): Record<string, number> {
   return out
 }
 
-export function formatKpiValue(value: number, def: Pick<KpiDefinition, 'format' | 'unit'>): string {
+/**
+ * A value as text. `open` marks a value the source published only as a
+ * limit: "$2,000,000+" for 'or_more', "$10,000 or less" for 'or_less'.
+ */
+export function formatKpiValue(value: number, def: Pick<KpiDefinition, 'format' | 'unit'>, open?: OpenEnded | null): string {
+  const text = formatExact(value, def)
+  return open === 'or_more' ? `${text}+` : open === 'or_less' ? `${text} or less` : text
+}
+
+function formatExact(value: number, def: Pick<KpiDefinition, 'format' | 'unit'>): string {
   switch (def.format) {
     case 'percent': return `${(value * 100).toFixed(1)}%`
     case 'currency': return `$${value.toLocaleString()}`
@@ -2073,6 +2100,7 @@ function bindingToCommunities(
     const label = String(f.properties?.['_lv_label'] ?? geoid)
     const kpis: Record<string, number> = {}
     const margins: Record<string, number> = {}
+    const openEnded: Record<string, OpenEnded> = {}
 
     if (timeIndex) {
       // Temporal: pull values from the time-filtered index
@@ -2083,6 +2111,8 @@ function bindingToCommunities(
           if (typeof val === 'number') kpis[v.key] = val
           const m = row.margins?.[v.key]
           if (typeof m === 'number') margins[v.key] = m
+          const open = row.openEnded?.[v.key]
+          if (open && typeof val === 'number') openEnded[v.key] = open
         }
       }
     } else {
@@ -2099,6 +2129,7 @@ function bindingToCommunities(
       geojson: { type: 'FeatureCollection', features: [f] },
       kpis,
       margins,
+      openEnded,
     }
   })
 }

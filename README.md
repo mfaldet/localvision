@@ -4,11 +4,11 @@
 
 [![The LocalVision demo: a map of the seven Twin Cities counties shaded by number of households, beside charts of population, income and rent.](docs/public/demo-screenshot.jpg)](https://mfaldet.github.io/localvision/)
 
-LocalVision puts public information about a community on a map. Pick any city in the United States and see how many people and households live there, what a typical household earns, and what rent costs, area by area. Switch between two periods to see what changed.
+LocalVision puts public information about a community on a map. Pick any city in the United States and see how many people and households live there, what a typical household earns, what rent costs, and what homes are worth, area by area. Switch between two periods to see what changed.
 
 It is for people who watch a city's numbers and cannot pay for custom tools: city staff, nonprofits, researchers, students and small businesses. The figures come from the U.S. Census Bureau. The software is free and open source.
 
-The demo shows four measures for two survey periods, 2015–2019 and 2020–2024. Its "Sources and limits" panel says where each figure comes from and what to be careful about.
+The demo shows five measures for two survey periods, 2015–2019 and 2020–2024: population, households, median household income, median gross rent and median home value. Its "Sources and limits" panel says where each figure comes from and what to be careful about.
 
 ## For developers
 
@@ -74,6 +74,7 @@ This is an early project built by one person. The lists below come from running 
 - City search across US places. Give it a saved list with populations, as the demo does, and the largest place of a name comes first
 - Map and charts linked both ways: select an area on the map and it is marked on every chart, with its figures above them; click a chart and the area nearest that value is selected on the map
 - Margins of error beside each figure, when the data supplies them
+- Figures the Census Bureau publishes only as a limit, such as a median home value of "2,000,000+", shown as a limit and left out of the change between periods
 - Change between two periods: the map is colored by the percentage change, and any place whose change is within its margin of error is shown in a neutral color as "no measurable change"
 - The map opens on the data, not on a default spot on the globe
 - A fixed color scale, as an alternative to colors fitted to the view: breaks at every 5th percentile of a national reference set, so a color means the same value wherever you look and small differences still show. A legend on the map carries the switch
@@ -86,7 +87,7 @@ This is an early project built by one person. The lists below come from running 
 - Light and dark themes, on background maps from OpenFreeMap that need no key
 - Shareable links that keep the city, view, level and period
 - Dashboard templates: equity, housing, economic, community
-- 85 unit tests, run with a type check on every pull request
+- 96 unit tests, run with a type check on every pull request
 
 **Works, with known faults**
 
