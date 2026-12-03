@@ -266,6 +266,28 @@
   display: none;
 }
 
+/* Wider than a phone: every KPI pill stays in sight. The pills take the room
+   left in the header and wrap to more rows when there are too many for one,
+   and the header grows to hold them. Nothing scrolls sideways. */
+@media (min-width: 721px) {
+  .lv-app-header {
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .lv-app-header .lv-kpi-selector {
+    flex: 1 1 0;
+    min-width: 280px;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .lv-app-header .lv-kpi-pill { white-space: nowrap; }
+}
+
 /* ── Resize handle ───────────────────────────────────────────────────────── */
 
 .lv-resize-handle {

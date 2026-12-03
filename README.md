@@ -2,7 +2,7 @@
 
 **[Try the live demo →](https://mfaldet.github.io/localvision/)** Nothing to install. Best on a computer screen.
 
-[![The LocalVision demo: a map of the seven Twin Cities counties shaded by number of households, beside charts of population, income and rent.](docs/public/demo-screenshot.jpg)](https://mfaldet.github.io/localvision/)
+[![The LocalVision demo: a map of the seven Twin Cities counties shaded by number of households, beside charts of households, population, income, rent and home value.](docs/public/demo-screenshot.jpg)](https://mfaldet.github.io/localvision/)
 
 LocalVision puts public information about a community on a map. Pick any city in the United States and see how many people and households live there, what a typical household earns, what rent costs, and what homes are worth, area by area. Switch between two periods to see what changed.
 
