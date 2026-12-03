@@ -8,24 +8,13 @@ import {
   LocalVisionApp,
   BoundaryLoader,
   bindDataToBoundaries,
-  percentChange,
   DEFAULT_THEME,
   LIGHT_THEME,
 } from '../../src/index'
-import type { DataBinding, DataRow, DataTable, GeoJsonFeatureCollection, PlaceIndexEntry } from '../../src/index'
+import type { DataBinding, GeoJsonFeatureCollection, PlaceIndexEntry } from '../../src/index'
+import { tableFor, type Level, type SavedData, type ScaleSet } from './figures'
 import { getStateMeta } from '../../src/geo/fips'
 import { bboxCenter, findFeatureContaining } from '../../src/geo/spatial'
-
-type Level = 'county' | 'place' | 'tract'
-/** For each area: the estimates for each period in measure order, then the margins of error the same way. */
-interface SavedData { periods: string[]; measures: string[]; rows: Record<string, (number | null)[]> }
-type ScaleSet = Record<string, { breaks: number[]; changeBreaks?: number[] }>
-const LEVEL_WORDS: Record<Level, string> = { county: 'counties', place: 'cities and towns', tract: 'census tracts' }
-const CHANGE = 'Change'
-const COUNTY_CHANGE_NOTES = {
-  population:
-    'County population has no margin of error, so every difference is shown as a change. The two periods also start from different census counts (2010 and 2020). Do not read small differences as real.',
-}
 
 const DATA = `${import.meta.env.BASE_URL}data`
 const METRO_ID = 'msp7'
@@ -39,13 +28,6 @@ const METRO: PlaceIndexEntry = {
   population: Number.MAX_SAFE_INTEGER, // always first among its matches
   region: true,
 }
-
-const MEASURES = [
-  { key: 'population', code: 'B01003_001E', label: 'Population', format: 'number', category: 'community' },
-  { key: 'households', code: 'B11001_001E', label: 'Households', format: 'number', category: 'community' },
-  { key: 'median_household_income', code: 'B19013_001E', label: 'Median household income (2024 dollars)', format: 'currency', category: 'economy' },
-  { key: 'median_gross_rent', code: 'B25064_001E', label: 'Median gross rent (2024 dollars)', format: 'currency', category: 'housing' },
-] as const
 
 // ── saved files ──────────────────────────────────────────────────────────────
 
@@ -101,57 +83,6 @@ async function boundariesFor(level: Level, stateFips: string, countyFips: string
 }
 
 // ── figures ──────────────────────────────────────────────────────────────────
-
-/** Percentage change from the first period to the second for every measure, with its margin of error. */
-function changeBetween(measures: string[], v: (number | null)[], n: number): Pick<DataRow, 'values' | 'margins'> {
-  const values: Record<string, number | null> = {}
-  const margins: Record<string, number | null> = {}
-  measures.forEach((m, i) => {
-    // dollar figures are already in the same year's dollars
-    const r = percentChange(v[i], v[2 * n + i], v[n + i], v[3 * n + i])
-    values[m] = r ? r.change : null
-    margins[m] = r ? r.margin : null
-  })
-  return { values, margins }
-}
-
-function tableFor(level: Level, saved: SavedData, boundaries: GeoJsonFeatureCollection, scales: ScaleSet | null): DataTable {
-  const n = saved.measures.length
-  const rows: DataRow[] = []
-  for (const f of boundaries.features) {
-    const geoid = String(f.properties?.['GEOID'] ?? '')
-    const values = saved.rows[geoid]
-    if (!values) continue
-    const name = f.properties?.['NAME'] as string | undefined
-    const periods = saved.periods.length
-    saved.periods.forEach((period, p) => {
-      const row: Record<string, number | null> = {}
-      const margins: Record<string, number | null> = {}
-      saved.measures.forEach((m, i) => {
-        row[m] = values[p * n + i] ?? null
-        margins[m] = values[(periods + p) * n + i] ?? null
-      })
-      rows.push({ geoid, name, values: row, margins, time: period })
-    })
-    if (periods === 2) rows.push({ geoid, name, ...changeBetween(saved.measures, values, n), time: CHANGE })
-  }
-  const comparable = saved.periods.length === 2
-  return {
-    variables: MEASURES.map((m) => ({ ...m })),
-    rows,
-    meta: {
-      source: 'U.S. Census Bureau, American Community Survey 5-year estimates',
-      geographyLevel: level,
-      ...(scales ? { fixedScale: { label: 'All US', description: `Colors follow all US ${LEVEL_WORDS[level]}: each step is 5% of them, so a color means the same in every place you look at.`, scales } } : {}),
-    },
-    timeAxis: {
-      // The change comes last, so levels that have it open on it
-      times: comparable ? [...saved.periods, CHANGE] : saved.periods,
-      label: comparable ? 'Survey period' : 'Tracts were redrawn in 2020, so only the latest period is shown.',
-      ...(comparable ? { change: { time: CHANGE, ...(level === 'county' ? { notes: COUNTY_CHANGE_NOTES } : {}) } } : {}),
-    },
-  }
-}
 
 async function provide(level: string, parentGeoid: string, context: { stateFips?: string; countyFips?: string }): Promise<DataBinding | null> {
   if (level !== 'county' && level !== 'place' && level !== 'tract') return null

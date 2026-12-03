@@ -66,7 +66,7 @@ interface PinnedArea {
     label: string
     format: import('../types').KpiFormat
     unit?: string
-    cells: ({ value: number; margin: number | null } | null)[]
+    cells: ({ value: number; margin: number | null; open?: import('../data/types').OpenEnded } | null)[]
   }[]
 }
 
@@ -1655,7 +1655,8 @@ export class LocalVisionApp {
           ? times.map((t) => {
               const row = mine.find((r) => r.time === t)
               const value = row?.values[v.key]
-              return typeof value === 'number' ? { value, margin: row?.margins?.[v.key] ?? null } : null
+              const open = row?.openEnded?.[v.key]
+              return typeof value === 'number' ? { value, margin: row?.margins?.[v.key] ?? null, ...(open ? { open } : {}) } : null
             })
           : [typeof feature?.properties?.[v.key] === 'number' ? { value: feature.properties[v.key] as number, margin: null } : null],
       })),
@@ -1698,7 +1699,7 @@ export class LocalVisionApp {
       const c = row.cells[i]
       if (!c) return '<td class="lv-pin-none">—</td>'
       const isChange = pin.changeTime !== null && pin.times[i] === pin.changeTime
-      const value = isChange ? formatChange(c.value) : formatKpiValue(c.value, row)
+      const value = isChange ? formatChange(c.value) : formatKpiValue(c.value, row, c.open)
       const margin =
         c.margin === null
           ? ''

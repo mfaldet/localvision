@@ -7,7 +7,8 @@
   "population",
   "households",
   "median_household_income",
-  "median_gross_rent"
+  "median_gross_rent",
+  "median_home_value"
  ],
  "margins": "90% confidence, as published",
  "dollar_year": 2024,
@@ -16,7 +17,14 @@
   "population": "B01003",
   "households": "B11001",
   "median_household_income": "B19013",
-  "median_gross_rent": "B25064"
+  "median_gross_rent": "B25064",
+  "median_home_value": "B25077"
  },
- "built": "2026-11-13"
+ "open_ended": {
+  "median_home_value": {
+   "or_more": 2000000,
+   "or_less": 10000
+  }
+ },
+ "built": "2026-12-03"
 }

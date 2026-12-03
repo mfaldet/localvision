@@ -22,3 +22,16 @@ export function percentChange(
   const margin = (Math.sqrt(secondMargin ** 2 + ratio ** 2 * firstMargin ** 2) / first) * 100
   return { change, margin, measurable: Math.abs(change) > margin }
 }
+
+/**
+ * `percentChange` for figures that may be open-ended: a value the source
+ * published only as a limit ("2,000,000+") is not an exact number, so no
+ * change is stated when either figure is one.
+ */
+export function percentChangeBetween(
+  first: { value: number | null | undefined; margin: number | null | undefined; openEnded?: unknown },
+  second: { value: number | null | undefined; margin: number | null | undefined; openEnded?: unknown },
+): ReturnType<typeof percentChange> {
+  if (first.openEnded || second.openEnded) return null
+  return percentChange(first.value, first.margin, second.value, second.margin)
+}

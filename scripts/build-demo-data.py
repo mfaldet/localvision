@@ -14,11 +14,18 @@ Sources (U.S. Census Bureau, American Community Survey 5-year estimates):
   2020-2024  www2.census.gov/programs-surveys/acs/summary_file/2024/table-based-SF/
   2015-2019  www2.census.gov/programs-surveys/acs/summary_file/2019/prototype/
 Tables: B01003 (population), B11001 (households), B19013 (median household
-income), B25064 (median gross rent).
+income), B25064 (median gross rent), B25077 (median value of owner-occupied
+housing units).
 
 Dollar amounts for 2015-2019 are converted to 2024 dollars with the factor the
 Census Bureau publishes for this pair of periods: R-CPI-U-RS annual average
 2024 (462.5) / 2019 (375.8) = 1.23070782.
+
+The Bureau caps the median home value it publishes: anything above $2,000,000
+is published as "2,000,000+" and anything below $10,000 as "10,000-". Those
+are kept as the limit itself, and the area is listed under "or_more" or
+"or_less" in the saved file so the page can show the figure as a limit and
+leave it out of the change between periods.
 """
 import argparse, json, os, re, time, urllib.parse, urllib.request
 import pandas as pd
@@ -28,10 +35,12 @@ SRC = {
     2024: (f'{BASE}/2024/table-based-SF/data/5YRData', f'{BASE}/2024/table-based-SF/documentation/Geos20245YR.txt'),
     2019: (f'{BASE}/2019/prototype/5YRData', None),
 }
-TABLES = [('population', 'b01003'), ('households', 'b11001'), ('median_household_income', 'b19013'), ('median_gross_rent', 'b25064')]
-DOLLARS = {'median_household_income', 'median_gross_rent'}
+TABLES = [('population', 'b01003'), ('households', 'b11001'), ('median_household_income', 'b19013'), ('median_gross_rent', 'b25064'), ('median_home_value', 'b25077')]
+DOLLARS = {'median_household_income', 'median_gross_rent', 'median_home_value'}
 TOP = {'median_household_income': 250001, 'median_gross_rent': 3501}   # "or more" codes
 BOTTOM = {'median_household_income': 2499, 'median_gross_rent': 99}    # "or less" codes
+# Open-ended medians kept as a limit, not dropped: code in the file -> (limit shown, which side is open)
+OPEN = {'median_home_value': {2000001: (2000000, 'or_more'), 9999: (10000, 'or_less')}}
 FACTOR = 462.5 / 375.8
 PERIODS = ['2015–2019', '2020–2024']
 LEVELS = {'050': 'county', '160': 'place', '140': 'tract'}
@@ -48,8 +57,9 @@ def fetch(url, path):
 
 
 def load(year, cache):
-    """One row per geography: GEO_ID, the four estimates and their margins of error (90% confidence).
-    Special codes become missing, except a margin the Bureau marks as controlled, which is 0."""
+    """One row per geography: GEO_ID, the estimates and their margins of error (90% confidence).
+    Special codes become missing, except a margin the Bureau marks as controlled, which is 0.
+    For a measure in OPEN there is also a <measure>_open column: 'or_more', 'or_less' or missing."""
     out = None
     for key, table in TABLES:
         path = fetch(f'{SRC[year][0]}/acsdt5y{year}-{table}.dat', f'{cache}/acsdt5y{year}-{table}.dat')
@@ -60,6 +70,9 @@ def load(year, cache):
         v = v.where(v >= 0)                                   # negative codes mean "no estimate"
         if key in TOP:
             v = v.where((v < TOP[key]) & (v > BOTTOM[key]))   # open-ended medians cannot be shown as a number
+        if key in OPEN:
+            d[key + '_open'] = d[key].map({code: side for code, (_, side) in OPEN[key].items()})
+            v = v.replace({code: limit for code, (limit, _) in OPEN[key].items()})
         m = d[key + '_moe'].astype('float')
         m = m.where(m != -555555555, 0)                       # controlled to official estimates: no sampling margin
         m = m.where((m >= 0) & v.notna())                     # other negative codes mean "no margin published"
@@ -123,20 +136,28 @@ def main():
     cols = keys + [k + '_moe' for k in keys]   # estimates, then margins
     newd, oldd = new[cols].to_dict('index'), old[cols].to_dict('index')
     blank = dict.fromkeys(cols)
+    opens = [(k, i, new[k + '_open'].dropna().to_dict(), old[k + '_open'].dropna().to_dict()) for i, k in enumerate(keys) if k in OPEN]
     written = 0
     for (sumlevel, state), g in geos.groupby(['SUMLEVEL', 'STATE']):
         level = LEVELS[sumlevel]
-        rows = {}
+        rows, open_ended = {}, {'or_more': {}, 'or_less': {}}
         for gid in g.GEO_ID:
             short = gid.split('US')[1]
             n, o = newd.get(gid, blank), oldd.get(gid, blank)
+            # where in this area's list of figures an open-ended value sits: earlier period first, except for tracts
+            for k, i, new_open, old_open in opens:
+                for side, at in ((new_open.get(gid), i if level == 'tract' else len(keys) + i), (None if level == 'tract' else old_open.get(gid), i)):
+                    if side:
+                        open_ended[side].setdefault(short, []).append(at)
             if level == 'tract':
                 rows[short] = [num(n[c]) for c in cols]        # tracts were redrawn in 2020: latest period only
             else:
                 # per period: the estimates, then the margins
                 rows[short] = [num(o[c]) for c in keys] + [num(n[c]) for c in keys] + [num(o[c + '_moe']) for c in keys] + [num(n[c + '_moe']) for c in keys]
         doc = {'periods': PERIODS[1:] if level == 'tract' else PERIODS, 'measures': keys,
-               'layout': 'for each period the estimates in measure order, then for each period the margins of error in measure order', 'rows': rows}
+               'layout': 'for each period the estimates in measure order, then for each period the margins of error in measure order',
+               'open_ended': 'or_more and or_less list, for an area, the positions in its row of figures the Census Bureau published only as a limit ("2,000,000+", "10,000-")',
+               'or_more': open_ended['or_more'], 'or_less': open_ended['or_less'], 'rows': rows}
         with open(f'{a.out}/{level}/{state}.json', 'w') as f:
             json.dump(doc, f, separators=(',', ':'))
         written += 1
@@ -154,7 +175,10 @@ def main():
         for k in keys:
             entry = {'breaks': [round(float(v), 1) for v in n[k].dropna().quantile(pct)]}
             if level != 'tract':
-                change = ((n[k] / o[k].where(o[k] > 0) - 1) * 100).dropna().abs()
+                change = (n[k] / o[k].where(o[k] > 0) - 1) * 100
+                if k in OPEN:
+                    change = change[n[k + '_open'].isna() & o[k + '_open'].isna()]   # a limit is not a figure to measure change from
+                change = change.dropna().abs()
                 entry['changeBreaks'] = [round(float(v), 2) for v in change.quantile([0.2, 0.4, 0.6, 0.8, 0.95])]
             scales[level][k] = entry
     with open(f'{a.out}/scales.json', 'w') as f:
@@ -180,7 +204,8 @@ def main():
             print('metro', name, len(fc['features']))
     with open(f'{a.out}/about.json', 'w') as f:
         json.dump({'periods': PERIODS, 'measures': keys, 'margins': '90% confidence, as published', 'dollar_year': 2024, 'inflation_factor_2019_to_2024': round(FACTOR, 8),
-                   'tables': {k: t.upper() for k, t in TABLES}, 'built': time.strftime('%Y-%m-%d')}, f, indent=1)
+                   'tables': {k: t.upper() for k, t in TABLES},
+                   'open_ended': {k: {side: limit for limit, side in v.values()} for k, v in OPEN.items()}, 'built': time.strftime('%Y-%m-%d')}, f, indent=1)
     print('files written:', written, 'places in search list:', len(index))
 
 

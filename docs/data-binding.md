@@ -84,6 +84,16 @@ const table = {
 
 The dashboard's time slider activates automatically. Scrubbing updates the choropleth + the distribution histograms.
 
+## Figures published only as a limit
+
+Some sources cap a figure. The Census Bureau publishes a median home value above $2,000,000 as "2,000,000+" (table B25077). Put the limit in `values` and mark it in `openEnded`:
+
+```ts
+{ geoid: '0603092', time: '2020–2024', values: { median_home_value: 2000000 }, openEnded: { median_home_value: 'or_more' } }
+```
+
+Views show it as "$2,000,000+" (or "$10,000 or less" for `'or_less'`). A limit is not an exact figure, so use `percentChangeBetween` when you work out a change: it gives nothing when either figure is a limit.
+
 ## Level-aware metric filtering
 
 Each variable can declare which geographic levels it's available at:
